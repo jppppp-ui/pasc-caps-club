@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireCustomer } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { getMe, visiblePromos, visibleRewards } from "@/lib/customer-view";
-import { num, mxn, fechaHora, MOVEMENT_LABEL } from "@/lib/format";
+import { num, mxn, fechaHora, MOVEMENT_LABEL, ownPerks } from "@/lib/format";
 import { MemberCard, LevelCardPreview } from "@/components/member-card";
 import { Ring, Empty, Flash, SectionTitle, Progress, movementColor } from "@/components/ui";
 import { LevelBadge } from "@/components/level-badge";
@@ -170,7 +170,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
                 </div>
               </div>
               <p className="mt-4 text-sm text-white/70">Suma <b className="text-white">{num(info.missing)} pts</b> más y desbloquea:</p>
-              <ul className="mt-2 space-y-1 text-sm">{info.next.benefits.slice(0, 3).map((b) => <li key={b} className="flex gap-2"><span style={{ color: info.next!.accent }}>◆</span>{b}</li>)}</ul>
+              <ul className="mt-2 space-y-1 text-sm">{ownPerks(info.next.benefits).slice(0, 3).map((b) => <li key={b} className="flex gap-2"><span style={{ color: info.next!.accent }}>◆</span>{b}</li>)}</ul>
             </div>
           </Reveal>
         ) : (

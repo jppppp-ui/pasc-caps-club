@@ -88,7 +88,7 @@ export default async function Home() {
               <LevelCardPreview level={l} />
               <div className="mt-4 flex items-center gap-2"><LevelBadge level={l} size={26} /><p className="font-display text-2xl tracking-[.12em]" style={{ color: l.rank === 1 ? "#f5f5f6" : l.accent }}>{l.name}</p></div>
               <p className="text-sm text-mute">{l.tagline} · {l.min_points === 0 ? "al registrarte" : `desde ${num(l.min_points)} pts`}</p>
-              <ul className="mt-3 space-y-1.5 text-sm text-white/75">{l.benefits.slice(0, 3).map((b) => <li key={b} className="flex gap-2"><span className="text-red">›</span>{b}</li>)}</ul>
+              <ul className="mt-3 space-y-1.5 text-sm text-white/75">{l.benefits.map((b) => <li key={b} className="flex gap-2"><span className="text-red">›</span>{b}</li>)}</ul>
             </div>
           ))}
         </Carousel>
