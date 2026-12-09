@@ -226,10 +226,10 @@ ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO levels (rank, name, tagline, min_points, color, accent, benefits) VALUES
   (1, 'MEMBER',  'Cliente registrado',   0,   '#1c1c1f', '#8a8a93', ARRAY['Acumula 3 puntos por cada $100 MXN','Acceso a PROMOS DE LA SEMANA','Recompensas de nivel MEMBER']),
-  (2, 'SILVER',  'Cliente frecuente',    25,  '#3d4048', '#d9dde3', ARRAY['Todo lo de MEMBER','Promociones exclusivas SILVER','Aviso anticipado de nuevos lanzamientos']),
-  (3, 'GOLD',    'Cliente destacado',    60,  '#2a2213', '#d4af37', ARRAY['Todo lo de SILVER','Recompensas GOLD','Regalo de cumpleaños']),
-  (4, 'PREMIUM', 'Cliente preferencial', 120, '#2a0a0c', '#e5242c', ARRAY['Todo lo de GOLD','Promociones PREMIUM','Apartado de productos sin costo']),
-  (5, 'VIP',     'Cliente exclusivo',    250, '#0a0a0a', '#ff2d37', ARRAY['Todo lo de PREMIUM','Regalos exclusivos VIP','Acceso prioritario a ediciones limitadas'])
+  (2, 'SILVER',  'Cliente frecuente',    25,  '#3d4048', '#d9dde3', ARRAY['Todo lo de MEMBER','Promociones exclusivas SILVER','Preventas de nuevos drops: Barbas, Dandy, JC y más']),
+  (3, 'GOLD',    'Cliente destacado',    60,  '#2a2213', '#d4af37', ARRAY['Todo lo de SILVER','Stickers exclusivos PASC CAPS']),
+  (4, 'PREMIUM', 'Cliente preferencial', 120, '#2a0a0c', '#e5242c', ARRAY['Todo lo de GOLD','Envío gratis o con descuento según tu zona','Oportunidad de ganar regalos cada mes en todos los productos']),
+  (5, 'VIP',     'Cliente exclusivo',    250, '#0a0a0a', '#ff2d37', ARRAY['Todo lo de PREMIUM','Acceso exclusivo al grupo de mayoreo','Regalo garantizado en productos seleccionados','Apartado VIP: separa cualquier producto sin costo por 7 días'])
 ON CONFLICT (rank) DO NOTHING;
 
 -- Fecha de hoy en hora de México (vigencias de promociones y recompensas)

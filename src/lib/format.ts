@@ -47,3 +47,9 @@ export const endsLabel = (endDate: string) => {
   const d = daysLeft(endDate);
   return d === 0 ? "Termina hoy" : d === 1 ? "Termina mañana" : `Termina en ${d} días`;
 };
+
+/** Beneficios propios de un nivel (sin las líneas "Todo lo de …"), para vistas cortas. */
+export const ownPerks = (benefits: string[]) => {
+  const own = benefits.filter((b) => !/^todo lo de\b/i.test(b.trim()));
+  return own.length ? own : benefits;
+};

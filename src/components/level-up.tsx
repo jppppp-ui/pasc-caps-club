@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { ownPerks } from "@/lib/format";
 
 type L = { rank: number; name: string; color: string; accent: string; benefits: string[] };
 
@@ -58,7 +59,7 @@ export function LevelUpCelebration({ level, seenRank, markSeen, card }: { level:
         </h2>
         <p className="rise mt-1 text-sm text-white/70" style={{ ["--d" as string]: "1400ms" }}>{LINES[level.rank] ?? "Lo lograste"}</p>
         <ul className="mx-auto mt-5 max-w-xs space-y-2 text-left text-sm">
-          {level.benefits.slice(0, 3).map((b, i) => (
+          {ownPerks(level.benefits).slice(0, 3).map((b, i) => (
             <li key={b} className="rise flex gap-2.5 rounded-xl border border-white/10 bg-white/[.04] px-3 py-2" style={{ ["--d" as string]: `${1550 + i * 110}ms` }}>
               <span style={{ color: level.accent }}>◆</span>{b}
             </li>
