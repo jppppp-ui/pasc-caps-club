@@ -1,4 +1,3 @@
-import "server-only";
 import { Pool, types, type PoolClient, type QueryResultRow } from "pg";
 
 declare global {

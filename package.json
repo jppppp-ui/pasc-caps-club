@@ -8,7 +8,10 @@
     "start": "next start",
     "db:setup": "node scripts/db-setup.mjs",
     "db:backup": "node scripts/backup.mjs",
-    "db:restore": "node scripts/backup.mjs restore"
+    "db:restore": "node scripts/backup.mjs restore",
+    "gen:schema": "node scripts/gen-schema.mjs",
+    "prebuild": "node scripts/gen-schema.mjs",
+    "predev": "node scripts/gen-schema.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

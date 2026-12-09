@@ -53,20 +53,18 @@ src/app/(auth)/…         Login, registro, cambio de contraseña, instalación
 
 ## 2. Publicar en internet (Vercel + Neon, plan gratuito)
 
-1. **Base de datos:** crea una cuenta en [neon.tech](https://neon.tech) → *New project* (región cercana, p. ej. AWS us-east) → copia la *connection string* (`postgres://…`).
-2. **Crear las tablas:** en tu computadora, con Node.js 20+:
-   ```bash
-   git clone https://github.com/jppppp-ui/pasc-caps-club.git
-   cd pasc-caps-club
-   npm install
-   cp .env.example .env.local     # pega tu DATABASE_URL y una SETUP_KEY
-   npm run db:setup
-   ```
-3. **Vercel:** entra a [vercel.com](https://vercel.com) con tu GitHub → *Add New → Project* → importa `pasc-caps-club` → en *Environment Variables* agrega `DATABASE_URL` y `SETUP_KEY` → *Deploy*.
-4. **Cuenta de propietario:** abre `https://tu-app.vercel.app/setup`, escribe la `SETUP_KEY`, tu nombre, correo y contraseña. Esta pantalla desaparece una vez creado el propietario.
-5. Listo. Configura equivalencias, niveles, recompensas y promociones desde el panel `/admin`.
+No necesitas instalar nada: las tablas se crean solas la primera vez que arranca la app.
+
+1. **Base de datos:** entra a [neon.tech](https://neon.tech) con tu GitHub → *Create project* (nombre `pasc-caps-club`, región *AWS US East*) → botón **Connect** → copia la cadena que empieza con `postgresql://…`.
+2. **Vercel:** entra a [vercel.com](https://vercel.com) con tu GitHub → *Add New → Project* → importa `pasc-caps-club` → abre *Environment Variables* y agrega:
+   - `DATABASE_URL` = la cadena de Neon.
+   - `SETUP_KEY` = una frase secreta tuya (por ejemplo `PascCaps-Club-2026-MiClave`).
+   Luego pulsa **Deploy**.
+3. **Cuenta de propietario:** abre `https://tu-app.vercel.app/setup`, escribe la `SETUP_KEY`, tu nombre, correo y contraseña. Esta pantalla desaparece cuando ya existe el propietario.
+4. Listo. Configura equivalencias, niveles, recompensas y promociones desde `/admin`.
 
 > Alternativa: Supabase también funciona; usa la cadena de conexión *Session pooler* en `DATABASE_URL`.
+> Opcional (desarrolladores): `npm run db:setup` crea las tablas manualmente desde la terminal.
 
 ## 3. Copias de seguridad y recuperación
 - **Desde el panel:** *Configuración → Descargar respaldo completo* (JSON con todas las tablas e imágenes).
