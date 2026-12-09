@@ -217,6 +217,7 @@ CREATE INDEX IF NOT EXISTS audit_created_idx ON audit_log (created_at DESC);
 -- ───────────────────────── Valores iniciales de configuración ─────────────────────────
 INSERT INTO settings (key, value) VALUES
   ('money_per_point', '100'),
+  ('points_per_block', '3'),
   ('near_reward_percent', '80'),
   ('currency', '"MXN"'),
   ('slogan', '"Comprar tiene recompensas"'),
@@ -224,7 +225,7 @@ INSERT INTO settings (key, value) VALUES
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO levels (rank, name, tagline, min_points, color, accent, benefits) VALUES
-  (1, 'MEMBER',  'Cliente registrado',   0,   '#1c1c1f', '#8a8a93', ARRAY['Acumula 1 punto por cada $100 MXN','Acceso a PROMOS DE LA SEMANA','Recompensas de nivel MEMBER']),
+  (1, 'MEMBER',  'Cliente registrado',   0,   '#1c1c1f', '#8a8a93', ARRAY['Acumula 3 puntos por cada $100 MXN','Acceso a PROMOS DE LA SEMANA','Recompensas de nivel MEMBER']),
   (2, 'SILVER',  'Cliente frecuente',    25,  '#3d4048', '#d9dde3', ARRAY['Todo lo de MEMBER','Promociones exclusivas SILVER','Aviso anticipado de nuevos lanzamientos']),
   (3, 'GOLD',    'Cliente destacado',    60,  '#2a2213', '#d4af37', ARRAY['Todo lo de SILVER','Recompensas GOLD','Regalo de cumpleaños']),
   (4, 'PREMIUM', 'Cliente preferencial', 120, '#2a0a0c', '#e5242c', ARRAY['Todo lo de GOLD','Promociones PREMIUM','Apartado de productos sin costo']),
@@ -235,3 +236,7 @@ ON CONFLICT (rank) DO NOTHING;
 CREATE OR REPLACE FUNCTION mx_today() RETURNS date AS $$
   SELECT (now() AT TIME ZONE 'America/Mexico_City')::date
 $$ LANGUAGE sql STABLE;
+
+-- v2: regla "por cada $X MXN se otorgan Y puntos" (se registra en cada compra)
+ALTER TABLE purchases ADD COLUMN IF NOT EXISTS points_per_block int NOT NULL DEFAULT 1;
+INSERT INTO settings (key, value) VALUES ('points_per_block', '3') ON CONFLICT (key) DO NOTHING;

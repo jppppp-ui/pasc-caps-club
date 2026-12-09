@@ -15,7 +15,10 @@ export type Level = {
   benefits: string[];
 };
 export type Settings = {
+  /** Importe en MXN de cada bloque de compra (ej. 100) */
   money_per_point: number;
+  /** Puntos que otorga cada bloque (ej. 3) */
+  points_per_block: number;
   near_reward_percent: number;
   slogan: string;
   allow_self_signup: boolean;
@@ -29,6 +32,7 @@ export async function getSettings(c?: PoolClient): Promise<Settings> {
   const m = Object.fromEntries(rows.map((r: { key: string; value: unknown }) => [r.key, r.value]));
   return {
     money_per_point: Number(m.money_per_point ?? 100),
+    points_per_block: Number(m.points_per_block ?? 1),
     near_reward_percent: Number(m.near_reward_percent ?? 80),
     slogan: String(m.slogan ?? "Comprar tiene recompensas"),
     allow_self_signup: m.allow_self_signup !== false,
@@ -53,8 +57,9 @@ export function levelInfo(lifetime: number, levels: Level[]) {
   return { current, next, progress, missing };
 }
 
-export const pointsForAmount = (amount: number, moneyPerPoint: number) =>
-  moneyPerPoint > 0 ? Math.floor(amount / moneyPerPoint) : 0;
+/** Puntos = piso(importe × puntos_por_bloque ÷ importe_del_bloque). Ej.: $100 → 3, $500 → 15, $150 → 4. */
+export const pointsForAmount = (amount: number, block: number, pointsPerBlock = 1) =>
+  block > 0 ? Math.floor((amount * pointsPerBlock) / block + 1e-9) : 0;
 
 // ───────────────────────── Libro de puntos ─────────────────────────
 type MovementInput = {
@@ -175,7 +180,7 @@ export async function registerPurchase(actorId: string, input: {
   return tx(async (c) => {
     // Idempotencia: si el mismo formulario se envía dos veces, se devuelve la compra original.
     const dup = (await c.query("SELECT id, points_awarded FROM purchases WHERE idempotency_key = $1", [input.idempotencyKey])).rows[0];
-    if (dup) return { purchaseId: dup.id as string, points: dup.points_awarded as number, duplicate: true };
+    if (dup) return { purchaseId: dup.id as string, points: dup.points_awarded as number, duplicate: true, balance: null as number | null, levelUp: null as string | null };
 
     const cust = (await c.query("SELECT id, active FROM customers WHERE id = $1 FOR UPDATE", [input.customerId])).rows[0];
     if (!cust) throw new LoyaltyError("Cliente no encontrado");
@@ -187,12 +192,12 @@ export async function registerPurchase(actorId: string, input: {
     }
 
     const settings = await getSettings(c);
-    const points = input.awardsPoints ? pointsForAmount(input.amount, settings.money_per_point) : 0;
+    const points = input.awardsPoints ? pointsForAmount(input.amount, settings.money_per_point, settings.points_per_block) : 0;
     const p = (
       await c.query<{ id: string }>(
-        `INSERT INTO purchases (customer_id, amount, points_awarded, awards_points, money_per_point, ticket_ref, idempotency_key, notes, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-        [input.customerId, input.amount, points, input.awardsPoints, settings.money_per_point, input.ticketRef,
+        `INSERT INTO purchases (customer_id, amount, points_awarded, awards_points, money_per_point, points_per_block, ticket_ref, idempotency_key, notes, created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+        [input.customerId, input.amount, points, input.awardsPoints, settings.money_per_point, settings.points_per_block, input.ticketRef,
          input.idempotencyKey, input.notes, actorId],
       )
     ).rows[0];
@@ -200,11 +205,16 @@ export async function registerPurchase(actorId: string, input: {
       "UPDATE customers SET total_spent = total_spent + $2, purchases_count = purchases_count + 1, updated_at = now() WHERE id = $1",
       [input.customerId, input.amount],
     );
+    const before = (await c.query<{ points_balance: number; lifetime_points: number }>("SELECT points_balance, lifetime_points FROM customers WHERE id = $1", [input.customerId])).rows[0];
+    let balance = before.points_balance, lifetime = before.lifetime_points;
     if (points > 0) {
-      await applyMovement(c, { customerId: input.customerId, type: "purchase", points, affectsLevel: true, actorId,
+      const r = await applyMovement(c, { customerId: input.customerId, type: "purchase", points, affectsLevel: true, actorId,
         purchaseId: p.id, reason: input.ticketRef ? `Ticket ${input.ticketRef}` : null });
+      balance = r.balance; lifetime = r.lifetime;
     }
-    return { purchaseId: p.id, points, duplicate: false };
+    const levels = await getLevels(c);
+    const lvBefore = levelInfo(before.lifetime_points, levels).current, lvAfter = levelInfo(lifetime, levels).current;
+    return { purchaseId: p.id, points, duplicate: false, balance, levelUp: lvAfter.rank > lvBefore.rank ? lvAfter.name : null };
   });
 }
 

@@ -1,9 +1,9 @@
 import { requireCustomer } from "@/lib/auth";
 import { getMe, visiblePromos } from "@/lib/customer-view";
 import { CATEGORIES, CATEGORY_LABEL } from "@/lib/format";
-import { Empty } from "@/components/ui";
-import { PromoCard } from "@/components/promo-card";
-import Link from "next/link";
+import { Empty, PageHeader } from "@/components/ui";
+import { PromoCard, PromoHero } from "@/components/promo-card";
+import { Reveal, Segmented } from "@/components/motion";
 
 export const metadata = { title: "Promos de la semana" };
 
@@ -13,15 +13,23 @@ export default async function Promos({ searchParams }: { searchParams: Promise<{
   const { info, levels } = await getMe(me.customer_id);
   const all = await visiblePromos(info.current.rank);
   const promos = cat ? all.filter((p) => p.category === cat) : all;
+  const tabs = [{ href: "/app/promociones", label: "Todas" }, ...CATEGORIES.map((c) => ({ href: `/app/promociones?cat=${c}`, label: CATEGORY_LABEL[c] }))];
+  const active = cat ? CATEGORIES.indexOf(cat as (typeof CATEGORIES)[number]) + 1 : 0;
+  const [hero, ...rest] = promos;
+  const lv = (r: number) => levels.find((l) => l.rank === r)!;
   return (
     <>
-      <div className="rise mb-6"><p className="eyebrow">Solo para miembros</p><h1 className="font-display text-4xl uppercase sm:text-5xl">Promos de la semana</h1></div>
-      <div className="mb-5 flex flex-wrap gap-2">
-        <Link href="/app/promociones" className={`btn btn-sm ${!cat ? "btn-white" : "btn-ghost"}`}>Todas</Link>
-        {CATEGORIES.map((c) => <Link key={c} href={`/app/promociones?cat=${c}`} className={`btn btn-sm ${cat === c ? "btn-white" : "btn-ghost"}`}>{CATEGORY_LABEL[c]}</Link>)}
-      </div>
-      {promos.length === 0 ? <Empty title="No hay promociones activas en esta categoría">Vuelve pronto: publicamos promociones nuevas cada semana.</Empty> : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{promos.map((p) => <PromoCard key={p.id} p={p} level={levels.find((l) => l.rank === p.min_level_rank)!} />)}</div>
+      <PageHeader eyebrow="Solo para miembros" title="Promos de la semana" big />
+      <div className="mb-6 rise rise-2"><Segmented items={tabs} active={Math.max(0, active)} /></div>
+      {promos.length === 0 ? <Empty title="No hay promociones activas aquí">Publicamos promociones nuevas cada semana.</Empty> : (
+        <>
+          <Reveal key={cat ?? "all"}><PromoHero p={hero} level={lv(hero.min_level_rank)} /></Reveal>
+          {rest.length > 0 && (
+            <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {rest.map((p, i) => <Reveal key={p.id} delay={(i % 3) * 90}><PromoCard p={p} level={lv(p.min_level_rank)} /></Reveal>)}
+            </div>
+          )}
+        </>
       )}
     </>
   );

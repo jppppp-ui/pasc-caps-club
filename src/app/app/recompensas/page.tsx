@@ -1,26 +1,43 @@
 import { requireCustomer } from "@/lib/auth";
 import { getMe, visibleRewards } from "@/lib/customer-view";
 import { num } from "@/lib/format";
-import { Empty } from "@/components/ui";
-import { RewardCard } from "@/components/reward-card";
+import { Empty, PageHeader } from "@/components/ui";
+import { RewardCard, rewardState } from "@/components/reward-card";
+import { CountUp, Reveal } from "@/components/motion";
 
 export const metadata = { title: "Recompensas" };
+
+const GROUPS = [
+  { key: "ready", title: "Disponibles para ti", hint: "Canjéalas ahora" },
+  { key: "progress", title: "Casi tuyas", hint: "Te faltan pocos puntos" },
+  { key: "level", title: "Bloqueadas", hint: "Se desbloquean al subir de nivel" },
+  { key: "soldout", title: "Agotadas", hint: "Vuelve pronto" },
+] as const;
 
 export default async function Recompensas() {
   const me = await requireCustomer();
   const { c, info, levels } = await getMe(me.customer_id);
   const rewards = await visibleRewards();
+  const by = (k: string) => rewards.filter((r) => rewardState(r, c.points_balance, info.current.rank) === k);
   return (
     <>
-      <div className="rise mb-6 flex flex-wrap items-end justify-between gap-3">
-        <div><p className="eyebrow">Canjea tus puntos</p><h1 className="font-display text-4xl uppercase">Recompensas</h1></div>
-        <p className="panel px-4 py-2 text-sm">Tienes <b className="font-display text-xl text-red">{num(c.points_balance)}</b> puntos</p>
-      </div>
-      {rewards.length === 0 ? <Empty title="Pronto habrá recompensas disponibles" /> : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {rewards.map((r) => <RewardCard key={r.id} r={r} balance={c.points_balance} rank={info.current.rank} levels={levels} />)}
-        </div>
-      )}
+      <PageHeader eyebrow="Canjea tus puntos" title="Recompensas">
+        <div className="panel flex items-baseline gap-2 px-5 py-3"><span className="font-display text-3xl text-red text-glow-red"><CountUp value={c.points_balance} /></span><span className="font-mono text-[.6rem] tracking-[.2em] text-mute">PTS DISPONIBLES</span></div>
+      </PageHeader>
+      {rewards.length === 0 ? <Empty title="Pronto habrá recompensas disponibles" /> : GROUPS.map((g) => {
+        const list = by(g.key);
+        if (!list.length) return null;
+        return (
+          <section key={g.key} className="mb-10">
+            <Reveal className="mb-4 flex items-end justify-between">
+              <div><p className="eyebrow">{g.hint}</p><h2 className="font-display text-3xl uppercase">{g.title} <span className="text-white/25">{num(list.length)}</span></h2></div>
+            </Reveal>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {list.map((r, i) => <Reveal key={r.id} delay={(i % 3) * 80} className="h-full"><RewardCard r={r} balance={c.points_balance} rank={info.current.rank} levels={levels} /></Reveal>)}
+            </div>
+          </section>
+        );
+      })}
     </>
   );
 }

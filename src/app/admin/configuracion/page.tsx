@@ -31,8 +31,22 @@ export default async function Configuracion() {
           <p className="mb-4 font-semibold">Equivalencias y programa</p>
           <ActionForm action={saveSettingsAction} className="space-y-4">
             <fieldset disabled={!owner} className="space-y-4">
-              <label className="field"><span>Pesos (MXN) por cada punto</span><input className="input" type="number" step="0.01" min="1" name="money_per_point" defaultValue={s.money_per_point} required /></label>
-              <p className="-mt-2 text-xs text-mute">Actual: cada {mxn(s.money_per_point)} = 1 punto. Una compra de {mxn(s.money_per_point * 5)} genera 5 puntos. El cambio aplica a compras nuevas.</p>
+              <div>
+                <p className="field"><span>Regla de puntos</span></p>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                  <span className="text-white/70">Por cada</span>
+                  <span className="relative"><span className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40">$</span><input className="input w-32 !pl-7" type="number" step="0.01" min="1" name="money_per_point" defaultValue={s.money_per_point} required aria-label="Importe en MXN" /></span>
+                  <span className="text-white/70">MXN, el cliente recibe</span>
+                  <input className="input w-24" type="number" step="1" min="1" max="1000" name="points_per_block" defaultValue={s.points_per_block} required aria-label="Puntos" />
+                  <span className="text-white/70">puntos</span>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {[100, 500, 1000, 2000].map((a) => (
+                    <div key={a} className="rounded-xl border border-white/10 bg-white/[.03] px-3 py-2 text-center"><p className="font-mono text-[.62rem] text-mute">{mxn(a)}</p><p className="font-display text-xl text-red">{Math.floor((a * s.points_per_block) / s.money_per_point + 1e-9)} pts</p></div>
+                  ))}
+                </div>
+                <p className="mt-2 text-xs text-mute">Ejemplos con la regla guardada. El cambio aplica a compras nuevas; las compras anteriores conservan los puntos que ya dieron.</p>
+              </div>
               <label className="field"><span>Aviso “cerca de una recompensa” al alcanzar el (%)</span><input className="input" type="number" min="50" max="99" name="near_reward_percent" defaultValue={s.near_reward_percent} required /></label>
               <label className="field"><span>Eslogan</span><input className="input" name="slogan" defaultValue={s.slogan} required maxLength={60} /></label>
               <label className="flex items-center gap-3 text-sm"><input type="checkbox" name="allow_self_signup" defaultChecked={s.allow_self_signup} className="h-4 w-4 accent-[#e3141d]" /> Permitir que los clientes se registren solos desde la web</label>

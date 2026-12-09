@@ -1,77 +1,73 @@
 import Link from "next/link";
-import type { Level } from "@/lib/loyalty";
+import { CountUp, Reveal } from "./motion";
+export { LevelBadge, LevelPill } from "./level-badge";
 
-/** Insignia exclusiva por nivel: escudo con el color del nivel y marcas según el rango. */
-export function LevelBadge({ level, size = 40 }: { level: Pick<Level, "rank" | "name" | "color" | "accent">; size?: number }) {
-  const id = `g${level.rank}-${size}`;
-  const marks = Array.from({ length: level.rank });
+/** Barra de progreso con brillo que se llena al aparecer. */
+export function Progress({ value, color = "#ff1f2d", thick = false }: { value: number; color?: string; thick?: boolean }) {
+  const pct = Math.max(0, Math.min(1, value));
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" aria-label={`Nivel ${level.name}`} role="img">
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor={level.accent} />
-          <stop offset="1" stopColor={level.color} />
-        </linearGradient>
-      </defs>
-      <path d="M24 2 L43 9 V23 C43 35 34 43 24 46 C14 43 5 35 5 23 V9 Z" fill={`url(#${id})`} stroke={level.accent} strokeWidth="1.5" />
-      <path d="M24 7 L38 12.5 V23 C38 32 31.5 38.5 24 41 C16.5 38.5 10 32 10 23 V12.5 Z" fill="rgba(0,0,0,.45)" />
-      {level.rank === 5 ? (
-        <path d="M14 30 L16 18 L21 24 L24 15 L27 24 L32 18 L34 30 Z" fill={level.accent} />
-      ) : (
-        marks.map((_, i) => {
-          const total = level.rank;
-          const x = 24 + (i - (total - 1) / 2) * 6.5;
-          return <path key={i} d={`M${x} 17 l2 4.2 4.6.6-3.3 3.2.8 4.6-4.1-2.2-4.1 2.2.8-4.6-3.3-3.2 4.6-.6z`} fill={level.accent} />;
-        })
-      )}
-      <rect x="15" y="33" width="18" height="2" rx="1" fill={level.accent} opacity=".8" />
-    </svg>
-  );
-}
-
-export function LevelPill({ level }: { level: Pick<Level, "name" | "accent"> }) {
-  return (
-    <span className="badge" style={{ borderColor: `${level.accent}66`, color: level.accent, background: `${level.accent}14` }}>
-      {level.name}
-    </span>
-  );
-}
-
-export function Progress({ value, color = "#e3141d" }: { value: number; color?: string }) {
-  return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-white/8">
-      <div className="grow h-full rounded-full" style={{ width: `${Math.round(value * 100)}%`, background: `linear-gradient(90deg, ${color}aa, ${color})` }} />
+    <div className="bar" style={thick ? { height: 12 } : undefined} role="progressbar" aria-valuenow={Math.round(pct * 100)} aria-valuemin={0} aria-valuemax={100}>
+      <i style={{ width: `${Math.max(pct * 100, pct > 0 ? 3 : 0)}%`, background: `linear-gradient(90deg, ${color}66, ${color})`, ["--c" as string]: `${color}aa` }} />
     </div>
   );
 }
 
-export function PageHeader({ eyebrow, title, children }: { eyebrow?: string; title: string; children?: React.ReactNode }) {
+/** Anillo de progreso (nivel). */
+export function Ring({ value, size = 120, color = "#ff1f2d", children }: { value: number; size?: number; color?: string; children?: React.ReactNode }) {
+  const pct = Math.max(0, Math.min(1, value));
+  const r = 44, c = 2 * Math.PI * r;
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4 rise">
-      <div>
-        {eyebrow && <p className="eyebrow mb-1.5">{eyebrow}</p>}
-        <h1 className="font-display text-3xl sm:text-4xl uppercase">{title}</h1>
+    <div className="relative grid place-items-center" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90">
+        <circle cx="50" cy="50" r={r} fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="6" />
+        <circle cx="50" cy="50" r={r} fill="none" stroke={color} strokeWidth="6" strokeLinecap="round" strokeDasharray={c}
+          style={{ strokeDashoffset: c * (1 - pct), filter: `drop-shadow(0 0 6px ${color})`, transition: "stroke-dashoffset 1.8s cubic-bezier(.16,1,.3,1)", animation: "ring-in 1.8s cubic-bezier(.16,1,.3,1) both .3s", ["--from" as string]: c }} />
+      </svg>
+      <style>{`@keyframes ring-in{from{stroke-dashoffset:var(--from)}}`}</style>
+      <div className="relative text-center">{children}</div>
+    </div>
+  );
+}
+
+export function PageHeader({ eyebrow, title, children, big = false }: { eyebrow?: string; title: string; children?: React.ReactNode; big?: boolean }) {
+  return (
+    <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+      <div className="rise">
+        {eyebrow && <p className="eyebrow mb-2 flex items-center gap-2"><span className="h-px w-6 bg-red" />{eyebrow}</p>}
+        <h1 className={`font-display uppercase leading-[.9] ${big ? "text-5xl sm:text-7xl" : "text-4xl sm:text-5xl"}`}>{title}</h1>
       </div>
-      {children && <div className="flex flex-wrap gap-2">{children}</div>}
+      {children && <div className="rise rise-2 flex flex-wrap gap-2">{children}</div>}
     </div>
   );
 }
 
-export function Stat({ label, value, hint, accent }: { label: string; value: React.ReactNode; hint?: React.ReactNode; accent?: boolean }) {
+/** Indicador con contador animado. */
+export function Stat({ label, value, hint, accent, money, icon, delay = 0 }: { label: string; value: number | React.ReactNode; hint?: React.ReactNode; accent?: boolean; money?: boolean; icon?: string; delay?: number }) {
   return (
-    <div className="panel p-4 sm:p-5">
-      <p className="eyebrow">{label}</p>
-      <p className={`font-display mt-2 text-3xl sm:text-4xl ${accent ? "text-red" : ""}`}>{value}</p>
-      {hint && <p className="mt-1 text-xs text-mute">{hint}</p>}
-    </div>
+    <Reveal delay={delay} className="h-full">
+      <div data-spot className="panel panel-hover h-full overflow-hidden p-4 sm:p-5">
+        {accent && <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-red/25 blur-2xl" />}
+        <div className="relative flex items-start justify-between gap-2">
+          <p className="eyebrow">{label}</p>
+          {icon && <span className={`text-base ${accent ? "text-red" : "text-white/30"}`}>{icon}</span>}
+        </div>
+        <p className={`relative mt-3 font-display text-3xl leading-none sm:text-[2.6rem] ${accent ? "text-red text-glow-red" : ""}`}>
+          {typeof value === "number" ? <CountUp value={value} format={money ? "mxn" : "int"} /> : value}
+        </p>
+        {hint && <p className="relative mt-2 text-xs text-mute">{hint}</p>}
+      </div>
+    </Reveal>
   );
 }
 
 export function Empty({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <div className="panel flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
-      <div className="h-10 w-10 rounded-full border border-red/40 grid place-items-center text-red">◆</div>
-      <p className="font-semibold">{title}</p>
+    <div className="panel relative flex flex-col items-center justify-center gap-3 overflow-hidden px-6 py-14 text-center">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-red/60 to-transparent" />
+      <div className="grid h-12 w-12 place-items-center rounded-full border border-white/10 bg-white/5">
+        <span className="h-2 w-2 rounded-full bg-red pulse-red" />
+      </div>
+      <p className="font-display text-xl uppercase tracking-wide">{title}</p>
       {children && <div className="max-w-md text-sm text-mute">{children}</div>}
     </div>
   );
@@ -80,7 +76,8 @@ export function Empty({ title, children }: { title: string; children?: React.Rea
 export function Flash({ ok, error }: { ok?: string; error?: string }) {
   if (!ok && !error) return null;
   return (
-    <div className={`mb-5 rounded-xl border px-4 py-3 text-sm rise ${error ? "border-red/50 bg-red/10 text-red-200" : "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"}`}>
+    <div className={`toast-static pop mb-5 flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm backdrop-blur ${error ? "border-red/50 bg-red/10 text-red-100" : "border-emerald-400/30 bg-emerald-400/10 text-emerald-100"}`}>
+      <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${error ? "bg-red" : "bg-emerald-500"}`}>{error ? "!" : "✓"}</span>
       {error ?? ok}
     </div>
   );
@@ -88,11 +85,24 @@ export function Flash({ ok, error }: { ok?: string; error?: string }) {
 
 export function Pager({ page, hasMore, base }: { page: number; hasMore: boolean; base: string }) {
   const sep = base.includes("?") ? "&" : "?";
+  if (page === 1 && !hasMore) return null;
   return (
-    <div className="mt-4 flex items-center justify-end gap-2">
+    <div className="mt-5 flex items-center justify-end gap-2">
       {page > 1 && <Link className="btn btn-ghost btn-sm" href={`${base}${sep}p=${page - 1}`}>← Anterior</Link>}
-      <span className="text-xs text-mute">Página {page}</span>
+      <span className="font-mono text-xs text-mute">PÁG. {page}</span>
       {hasMore && <Link className="btn btn-ghost btn-sm" href={`${base}${sep}p=${page + 1}`}>Siguiente →</Link>}
+    </div>
+  );
+}
+
+export function SectionTitle({ eyebrow, title, href, linkText = "Ver todo" }: { eyebrow?: string; title: string; href?: string; linkText?: string }) {
+  return (
+    <div className="mb-5 flex items-end justify-between gap-3">
+      <div>
+        {eyebrow && <p className="eyebrow mb-1.5">{eyebrow}</p>}
+        <h2 className="font-display text-3xl uppercase leading-none sm:text-4xl">{title}</h2>
+      </div>
+      {href && <Link href={href} className="group flex shrink-0 items-center gap-1.5 whitespace-nowrap pb-1 font-mono text-[.7rem] uppercase tracking-[.18em] text-mute transition hover:text-white">{linkText}<span className="transition-transform group-hover:translate-x-1">→</span></Link>}
     </div>
   );
 }
