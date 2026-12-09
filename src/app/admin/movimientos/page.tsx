@@ -3,6 +3,9 @@ import { requireAdmin } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { num, fechaHora, MOVEMENT_LABEL } from "@/lib/format";
 import { PageHeader, Empty, Pager, movementColor } from "@/components/ui";
+import { MovementIcon } from "@/components/movement-icon";
+import { Segmented } from "@/components/motion";
+import { fecha } from "@/lib/format";
 
 export const metadata = { title: "Movimientos de puntos" };
 
@@ -40,10 +43,7 @@ export default async function Movimientos({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader eyebrow="Trazabilidad" title={isLog ? "Bitácora administrativa" : "Movimientos de puntos"} />
-      <div className="mb-4 flex gap-2">
-        <Link href="/admin/movimientos" className={`btn btn-sm ${!isLog ? "btn-white" : "btn-ghost"}`}>Puntos</Link>
-        <Link href="/admin/movimientos?vista=bitacora" className={`btn btn-sm ${isLog ? "btn-white" : "btn-ghost"}`}>Bitácora de cambios</Link>
-      </div>
+      <div className="mb-4"><Segmented items={[{ href: "/admin/movimientos", label: "Puntos" }, { href: "/admin/movimientos?vista=bitacora", label: "Bitácora de cambios" }]} active={isLog ? 1 : 0} /></div>
       <form className="panel mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
         {isLog && <input type="hidden" name="vista" value="bitacora" />}
         {!isLog && (
@@ -71,14 +71,25 @@ export default async function Movimientos({ searchParams }: { searchParams: Prom
               ))}
             </tbody></table>
           ) : (
-            <table className="tbl"><thead><tr><th>#</th><th>Fecha</th><th>Cliente</th><th>Tipo</th><th>Puntos</th><th>Saldo</th><th>Motivo</th><th>Realizado por</th></tr></thead><tbody>
-              {(list as { id: number; type: string; points: number; balance_after: number; reason: string | null; created_at: string; full_name: string; code: string; customer_id: string; admin: string | null }[]).map((m) => (
-                <tr key={m.id}><td className="text-xs text-mute">{m.id}</td><td className="text-mute whitespace-nowrap">{fechaHora(m.created_at)}</td>
-                  <td><Link href={`/admin/clientes/${m.customer_id}`} className="font-semibold hover:text-red">{m.full_name}</Link><p className="font-mono text-xs text-mute">{m.code}</p></td>
-                  <td>{MOVEMENT_LABEL[m.type]}</td><td className={`font-semibold ${movementColor(m.points)}`}>{m.points > 0 ? "+" : ""}{num(m.points)}</td>
-                  <td>{num(m.balance_after)}</td><td className="max-w-[240px] truncate text-mute" title={m.reason ?? ""}>{m.reason ?? "—"}</td><td className="text-mute">{m.admin ?? "Cliente (canje)"}</td></tr>
-              ))}
-            </tbody></table>
+            <div className="divide-y divide-white/5">
+              {(list as { id: number; type: string; points: number; balance_after: number; reason: string | null; created_at: string; full_name: string; code: string; customer_id: string; admin: string | null }[]).map((m, i, arr) => {
+                const day = fecha(m.created_at);
+                const showDay = i === 0 || fecha(arr[i - 1].created_at) !== day;
+                return (
+                  <div key={m.id}>
+                    {showDay && <p className="eyebrow bg-white/[.02] px-5 py-2">{day}</p>}
+                    <div className="rise flex items-center gap-3 px-4 py-3 transition hover:bg-white/[.025] sm:px-5" style={{ ["--d" as string]: `${Math.min(i, 12) * 25}ms` }}>
+                      <MovementIcon type={m.type} points={m.points} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm"><Link href={`/admin/clientes/${m.customer_id}`} className="font-bold hover:text-red">{m.full_name}</Link> <span className="text-white/50">· {MOVEMENT_LABEL[m.type]}</span></p>
+                        <p className="truncate font-mono text-[.6rem] text-mute">#{m.id} · {fechaHora(m.created_at).split(",").pop()} · {m.admin ?? "Cliente (canje)"}{m.reason ? ` · ${m.reason}` : ""}</p>
+                      </div>
+                      <div className="text-right"><p className={`font-display text-xl leading-none ${movementColor(m.points)}`}>{m.points > 0 ? "+" : ""}{num(m.points)}</p><p className="font-mono text-[.55rem] text-mute">SALDO {num(m.balance_after)}</p></div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
       )}

@@ -37,3 +37,13 @@ export function normalizePhone(raw: string) {
   if (d.length === 13 && d.startsWith("521")) d = d.slice(3);
   return d;
 }
+
+/** Días que faltan para que termine una fecha (hora de México, UTC-6). */
+export function daysLeft(endDate: string) {
+  const end = new Date(`${endDate.slice(0, 10)}T23:59:59-06:00`).getTime();
+  return Math.max(0, Math.ceil((end - Date.now()) / 86400000) - 1);
+}
+export const endsLabel = (endDate: string) => {
+  const d = daysLeft(endDate);
+  return d === 0 ? "Termina hoy" : d === 1 ? "Termina mañana" : `Termina en ${d} días`;
+};

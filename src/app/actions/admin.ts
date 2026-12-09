@@ -145,7 +145,7 @@ export async function registerPurchaseAction(_: ActionState, fd: FormData) {
       awardsPoints: str(fd, "noPoints") !== "on", notes: optStr(fd, "notes")?.slice(0, 300) ?? null, idempotencyKey: idem,
     });
     refresh();
-    return done(r.duplicate ? "Esta compra ya se había registrado (no se duplicó)" : r.points > 0 ? `Compra registrada: +${r.points} puntos` : "Compra registrada sin puntos", { points: r.points, purchaseId: r.purchaseId });
+    return done(r.duplicate ? "Esta compra ya se había registrado (no se duplicó)" : r.points > 0 ? `Compra registrada: +${r.points} puntos` : "Compra registrada sin puntos", { points: r.points, purchaseId: r.purchaseId, balance: r.balance, levelUp: r.levelUp, amount });
   });
 }
 
@@ -379,15 +379,17 @@ async function setSetting(key: string, value: unknown, by: string) {
 export async function saveSettingsAction(_: ActionState, fd: FormData) {
   return guard(async () => {
     const admin = await requireAdmin({ ownerOnly: true });
-    const mpp = z.coerce.number().positive("La equivalencia debe ser mayor a 0").max(100000).parse(str(fd, "money_per_point"));
+    const mpp = z.coerce.number().positive("El importe debe ser mayor a 0").max(100000).parse(str(fd, "money_per_point"));
+    const ppb = z.coerce.number().int("Usa puntos enteros").min(1, "Mínimo 1 punto").max(1000).parse(str(fd, "points_per_block"));
     const near = z.coerce.number().int().min(50, "Usa un valor entre 50 y 99").max(99, "Usa un valor entre 50 y 99").parse(str(fd, "near_reward_percent"));
     const slogan = z.string().trim().min(3).max(60).parse(str(fd, "slogan"));
     const signup = str(fd, "allow_self_signup") === "on";
     await setSetting("money_per_point", mpp, admin.id);
+    await setSetting("points_per_block", ppb, admin.id);
     await setSetting("near_reward_percent", near, admin.id);
     await setSetting("slogan", slogan, admin.id);
     await setSetting("allow_self_signup", signup, admin.id);
-    await auditLog(admin.id, "update", "settings", null, { money_per_point: mpp, near_reward_percent: near, slogan, signup });
+    await auditLog(admin.id, "update", "settings", null, { money_per_point: mpp, points_per_block: ppb, near_reward_percent: near, slogan, signup });
     refresh();
     revalidatePath("/");
     return done("Configuración guardada");
