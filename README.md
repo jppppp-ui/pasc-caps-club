@@ -1,36 +1,89 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PASC CAPS CLUB
 
-## Getting Started
+**Comprar tiene recompensas.** Programa oficial de fidelización de PASC CAPS: clientes, compras, puntos, cinco niveles, recompensas con canje validado, promociones semanales y panel administrativo con estadísticas.
 
-First, run the development server:
+---
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## 1. Arquitectura
+
+| Capa | Tecnología | Por qué |
+|---|---|---|
+| Aplicación web | **Next.js 16** (App Router, Server Components, Server Actions) | Una sola app para la web pública, la cuenta del cliente y el panel admin. Toda la lógica corre en el servidor. |
+| Base de datos | **PostgreSQL** (Neon, Supabase o cualquier Postgres 14+) | Real, persistente, transaccional. |
+| Acceso a datos | `pg` con SQL explícito y transacciones | Control total sobre bloqueos y consistencia de puntos. |
+| Autenticación | Sesiones propias guardadas en la base (cookie `httpOnly`, token aleatorio con hash SHA-256), contraseñas con **bcrypt** | Se pueden revocar sesiones al instante (desactivar cuenta, cambiar contraseña). |
+| Estilos | Tailwind CSS 4 + sistema visual propio (negro/carbón, blanco, rojo) | Identidad PASC CAPS. |
+| PWA | `manifest`, íconos con el emblema, service worker con página sin conexión | Se instala en el celular. |
+| QR | `qrcode` (generación) y `html5-qrcode` (escaneo con cámara) | Tarjeta digital y búsqueda rápida en tienda. |
+
+### Roles
+- **owner (propietario):** todo, incluida la configuración, el logo, los administradores y los respaldos.
+- **admin:** operación diaria (clientes, compras, puntos, canjes, niveles, recompensas, promociones, estadísticas).
+- **customer (cliente):** solo consulta su cuenta, canjea recompensas con sus puntos y edita su correo.
+
+### Seguridad de los puntos
+- **Ninguna acción del cliente suma puntos.** Las únicas acciones de cliente son: canjear (descuenta), marcar avisos como leídos y editar su correo.
+- Cada página y cada acción del servidor verifica la sesión y el rol (`requireAdmin`, `requireCustomer`). El `proxy` solo hace un filtro rápido; la validación real está en el servidor.
+- **Libro de puntos inmutable** (`point_movements`): un *trigger* de base de datos impide editar o borrar movimientos. Las correcciones son movimientos nuevos que quedan enlazados al original.
+- Todas las operaciones de puntos pasan por una sola función (`applyMovement`) dentro de una transacción con `SELECT … FOR UPDATE`: dos operaciones simultáneas no se pisan y el saldo nunca puede quedar negativo (además hay un `CHECK` en la base).
+- **Anti‑duplicados en compras:** clave de idempotencia por formulario (doble clic o reenvío no duplica) + número de ticket único entre compras válidas.
+- Cada movimiento guarda quién lo hizo; los cambios de configuración, niveles, recompensas, promociones y clientes quedan en la **bitácora administrativa**.
+- Inicio de sesión con límite de intentos (6 fallos cada 15 min por usuario), cabeceras de seguridad, validación de imágenes por firma real del archivo.
+
+### Reglas de negocio
+- **Puntos por compra** = `piso(importe ÷ pesos_por_punto)`. Inicial: $100 MXN = 1 punto (configurable).
+- **Nivel** = según los **puntos históricos ganados** (canjear no baja de nivel; anular una compra o una corrección sí). Los requisitos se editan en *Niveles* y todos los clientes se reclasifican al instante.
+- **Canje:** el cliente elige una recompensa → el servidor verifica vigencia, inventario, nivel y saldo → descuenta puntos y genera un código `RC-XXXX-XXXX` (con QR). Solo un administrador puede validarlo (entregado) o cancelarlo (devuelve puntos e inventario).
+- **Promociones:** se muestran solo si están activas, dentro de fechas (hora de México) y si el nivel del cliente alcanza el nivel dirigido. Las vencidas se ocultan solas.
+- **Notificaciones** dentro de la app: puntos recibidos, subida de nivel (con animación), cerca de una recompensa (% configurable), recompensa disponible, canje generado/entregado/cancelado.
+
+### Estructura
+```
+db/schema.sql            Esquema completo (idempotente)
+scripts/                 db:setup, db:backup, db:restore
+src/lib/loyalty.ts       Núcleo: puntos, compras, canjes, niveles, notificaciones
+src/lib/auth.ts          Sesiones, contraseñas, roles
+src/app/actions/         Acciones del servidor (admin, cliente, auth)
+src/app/admin/…          Panel administrativo
+src/app/app/…            Cuenta del cliente
+src/app/(auth)/…         Login, registro, cambio de contraseña, instalación
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 2. Publicar en internet (Vercel + Neon, plan gratuito)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. **Base de datos:** crea una cuenta en [neon.tech](https://neon.tech) → *New project* (región cercana, p. ej. AWS us-east) → copia la *connection string* (`postgres://…`).
+2. **Crear las tablas:** en tu computadora, con Node.js 20+:
+   ```bash
+   git clone https://github.com/jppppp-ui/pasc-caps-club.git
+   cd pasc-caps-club
+   npm install
+   cp .env.example .env.local     # pega tu DATABASE_URL y una SETUP_KEY
+   npm run db:setup
+   ```
+3. **Vercel:** entra a [vercel.com](https://vercel.com) con tu GitHub → *Add New → Project* → importa `pasc-caps-club` → en *Environment Variables* agrega `DATABASE_URL` y `SETUP_KEY` → *Deploy*.
+4. **Cuenta de propietario:** abre `https://tu-app.vercel.app/setup`, escribe la `SETUP_KEY`, tu nombre, correo y contraseña. Esta pantalla desaparece una vez creado el propietario.
+5. Listo. Configura equivalencias, niveles, recompensas y promociones desde el panel `/admin`.
 
-## Learn More
+> Alternativa: Supabase también funciona; usa la cadena de conexión *Session pooler* en `DATABASE_URL`.
 
-To learn more about Next.js, take a look at the following resources:
+## 3. Copias de seguridad y recuperación
+- **Desde el panel:** *Configuración → Descargar respaldo completo* (JSON con todas las tablas e imágenes).
+- **Desde la terminal:** `npm run db:backup` → `backups/pasc-club-AAAA-MM-DD.json`.
+- **Restaurar** en una base nueva: `npm run db:setup` y luego `npm run db:restore -- backups/archivo.json`.
+- Neon y Supabase guardan además historial automático (point‑in‑time restore) según el plan.
+- Nada importante se borra físicamente: clientes con historial se **desactivan**, recompensas y promociones usan borrado lógico, y el historial de puntos es inmutable.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 4. Desarrollo local
+```bash
+npm install
+cp .env.example .env.local   # DATABASE_URL de un Postgres local
+npm run db:setup
+npm run dev                  # http://localhost:3000
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 5. Uso diario en tienda
+1. El cliente muestra su QR (*Mi tarjeta*) → **Escanear QR** en el panel → se abre *Registrar compra* con el cliente.
+2. Escribe el importe (y el número de ticket) → *Continuar* → revisa los puntos → *Confirmar compra*.
+3. Para entregar una recompensa: escanea el QR del canje del cliente o escribe el código en *Canjes* → *Validar entrega*.
